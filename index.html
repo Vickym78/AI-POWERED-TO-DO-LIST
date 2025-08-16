@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered To-Do List</title>
+    <style>
+        /* --- General Styling --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* --- To-Do Container --- */
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #4a4a4a;
+            margin-bottom: 20px;
+        }
+
+        /* --- Input Area --- */
+        .input-area {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        #task-input {
+            flex-grow: 1;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        #task-input:focus {
+            outline: none;
+            border-color: #764ba2;
+        }
+
+        #add-task-btn {
+            background-color: #667eea;
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        #add-task-btn:hover {
+            background-color: #5a6fd6;
+        }
+        
+        /* --- AI Suggestion Button --- */
+        #ai-suggest-btn {
+            background: linear-gradient(45deg, #ff9a9e 0%, #fecfef 99%, #fecfef 100%);
+            color: #333;
+            border: none;
+            padding: 10px 15px;
+            width: 100%;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 20px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        #ai-suggest-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(252, 161, 161, 0.4);
+        }
+
+        /* --- Task List --- */
+        #task-list {
+            list-style-type: none;
+            padding: 0;
+            text-align: left;
+        }
+
+        .task-item {
+            background-color: #f9f9f9;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: background-color 0.3s, opacity 0.3s;
+            cursor: pointer;
+        }
+
+        .task-item.completed span {
+            text-decoration: line-through;
+            color: #aaa;
+        }
+        
+        .task-item.suggested {
+            background-color: #fff4b3;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.7); }
+            70% { transform: scale(1.02); box-shadow: 0 0 10px 10px rgba(255, 215, 0, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+
+        .delete-btn {
+            background-color: #ff6b6b;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .task-item:hover .delete-btn {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>✨ AI To-Do List ✨</h1>
+        <div class="input-area">
+            <input type="text" id="task-input" placeholder="e.g., Finish report urgently">
+            <button id="add-task-btn">Add</button>
+        </div>
+        <button id="ai-suggest-btn">🤖 Suggest Next Task (AI)</button>
+        <ul id="task-list"></ul>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const taskInput = document.getElementById('task-input');
+        const addTaskBtn = document.getElementById('add-task-btn');
+        const taskList = document.getElementById('task-list');
+        const aiSuggestBtn = document.getElementById('ai-suggest-btn');
+
+        // --- Event Listeners ---
+        addTaskBtn.addEventListener('click', addTask);
+        taskInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addTask();
+            }
+        });
+        taskList.addEventListener('click', handleTaskClick);
+        aiSuggestBtn.addEventListener('click', aiSuggestTask);
+        document.addEventListener('DOMContentLoaded', loadTasks);
+
+        // --- Functions ---
+
+        /**
+         * Adds a new task to the list from the input field.
+         */
+        function addTask() {
+            const taskText = taskInput.value.trim();
+            if (taskText === '') {
+                alert('Please enter a task!');
+                return;
+            }
+            createTaskElement(taskText, false);
+            saveTasks();
+            taskInput.value = '';
+            taskInput.focus();
+        }
+
+        /**
+         * Creates and appends a task list item to the DOM.
+         */
+        function createTaskElement(text, isCompleted) {
+            const li = document.createElement('li');
+            li.className = 'task-item';
+            if (isCompleted) {
+                li.classList.add('completed');
+            }
+
+            const span = document.createElement('span');
+            span.textContent = text;
+            li.appendChild(span);
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = 'Delete';
+            deleteBtn.className = 'delete-btn';
+            li.appendChild(deleteBtn);
+
+            taskList.appendChild(li);
+        }
+
+        /**
+         * Handles clicks on the task list for completing or deleting tasks.
+         */
+        function handleTaskClick(e) {
+            if (e.target.tagName === 'SPAN') {
+                e.target.parentElement.classList.toggle('completed');
+            } else if (e.target.classList.contains('delete-btn')) {
+                e.target.parentElement.remove();
+            }
+            saveTasks();
+        }
+
+        /**
+        * AI FEATURE: Suggests the next task based on keywords.
+        */
+        function aiSuggestTask() {
+            // Remove previous suggestions
+            document.querySelectorAll('.task-item.suggested').forEach(item => {
+                item.classList.remove('suggested');
+            });
+            
+            const tasks = Array.from(taskList.children).filter(task => !task.classList.contains('completed'));
+
+            if (tasks.length === 0) {
+                alert('No pending tasks to suggest!');
+                return;
+            }
+
+            let bestTask = null;
+            let highestScore = -1;
+
+            const keywords = {
+                'urgent': 5,
+                'asap': 5,
+                'important': 4,
+                'deadline': 4,
+                'critical': 3,
+                'finish': 2,
+                'complete': 2,
+                'today': 2
+            };
+
+            tasks.forEach(task => {
+                const taskText = task.querySelector('span').textContent.toLowerCase();
+                let currentScore = 0;
+                for (const word in keywords) {
+                    if (taskText.includes(word)) {
+                        currentScore = Math.max(currentScore, keywords[word]);
+                    }
+                }
+                
+                if (currentScore > highestScore) {
+                    highestScore = currentScore;
+                    bestTask = task;
+                }
+            });
+
+            // If no keywords found, suggest the oldest task
+            if (!bestTask) {
+                bestTask = tasks[0];
+            }
+            
+            bestTask.classList.add('suggested');
+            bestTask.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        /**
+         * Saves all current tasks to local storage.
+         */
+        function saveTasks() {
+            const tasks = [];
+            document.querySelectorAll('.task-item').forEach(item => {
+                tasks.push({
+                    text: item.querySelector('span').textContent,
+                    completed: item.classList.contains('completed')
+                });
+            });
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+        }
+
+        /**
+         * Loads tasks from local storage on page load.
+         */
+        function loadTasks() {
+            const tasks = JSON.parse(localStorage.getItem('tasks'));
+            if (tasks) {
+                tasks.forEach(task => createTaskElement(task.text, task.completed));
+            }
+        }
+    </script>
+
+</body>
+</html>
